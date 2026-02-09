@@ -1,0 +1,23 @@
+{
+  "name": "ai-code-reviewer-saas",
+  "version": "1.0.0",
+  "description": "AI-powered code review companion SaaS for open source projects",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "concurrently \"npm run dev -w apps/frontend\" \"npm run dev -w apps/backend\"",
+    "build": "npm run build -w apps/frontend && npm run build -w apps/backend",
+    "test": "npm run test -w apps/frontend && npm run test -w apps/backend",
+    "lint": "eslint . --ext .ts,.tsx,.js,.jsx",
+    "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,md}\""
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.0",
+    "eslint": "^8.52.0",
+    "prettier": "^3.0.0",
+    "typescript": "^5.2.0"
+  }
+}

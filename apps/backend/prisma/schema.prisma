@@ -1,0 +1,244 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// User model
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  githubId      String    @unique
+  githubLogin   String
+  name          String?
+  avatar        String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  
+  // Relations
+  subscription  Subscription?
+  repositories  Repository[]
+  reviews       CodeReview[]
+  teams         TeamMember[]
+  
+  @@index([githubId])
+  @@index([email])
+}
+
+// Subscription model
+model Subscription {
+  id            String    @id @default(cuid())
+  userId        String    @unique
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  tier          SubscriptionTier @default(FREE)
+  stripeCustomerId String?
+  stripeSubscriptionId String?
+  
+  monthlyReviewQuota Int @default(5)
+  monthlyReviewsUsed Int @default(0)
+  
+  status        SubscriptionStatus @default(ACTIVE)
+  currentPeriodStart DateTime?
+  currentPeriodEnd DateTime?
+  
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  
+  @@index([stripeCustomerId])
+}
+
+enum SubscriptionTier {
+  FREE
+  PRO
+  TEAM
+  ENTERPRISE
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  CANCELLED
+  PAST_DUE
+  INCOMPLETE
+}
+
+// Repository model
+model Repository {
+  id            String    @id @default(cuid())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  name          String
+  owner         String
+  fullName      String    @unique
+  githubRepoId  Int       @unique
+  description   String?
+  
+  isPrivate     Boolean   @default(false)
+  webhookId     String?
+  webhookSecret String?
+  
+  reviewsCount  Int       @default(0)
+  avgScore      Float     @default(0)
+  
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  
+  // Relations
+  reviews       CodeReview[]
+  rules         RepositoryRule[]
+  teams         Team[]    @relation("TeamRepositories")
+  
+  @@index([userId])
+  @@index([githubRepoId])
+}
+
+// Code Review model
+model CodeReview {
+  id            String    @id @default(cuid())
+  repositoryId  String
+  repository    Repository @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  pullRequestNumber Int
+  pullRequestTitle String?
+  pullRequestUrl String?
+  
+  files         String[]  // JSON array of file paths reviewed
+  issues        ReviewIssue[]
+  
+  overallScore  Float     @default(0)
+  status        ReviewStatus @default(PENDING)
+  
+  suggestions   String?   // JSON array of suggestions
+  securityIssues SecurityIssue[]
+  
+  createdAt     DateTime  @default(now())
+  completedAt   DateTime?
+  
+  @@index([repositoryId])
+  @@index([userId])
+  @@index([pullRequestNumber])
+}
+
+enum ReviewStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  FAILED
+}
+
+model ReviewIssue {
+  id            String    @id @default(cuid())
+  reviewId      String
+  review        CodeReview @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  
+  severity      IssueSeverity
+  type          IssueType
+  message       String
+  file          String
+  line          Int?
+  suggestion    String?
+  
+  @@index([reviewId])
+}
+
+enum IssueSeverity {
+  INFO
+  WARNING
+  ERROR
+  CRITICAL
+}
+
+enum IssueType {
+  CODE_QUALITY
+  SECURITY
+  PERFORMANCE
+  STYLE
+  DOCUMENTATION
+  TESTING
+}
+
+model SecurityIssue {
+  id            String    @id @default(cuid())
+  reviewId      String
+  review        CodeReview @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  
+  type          String
+  description   String
+  severity      String    // CRITICAL, HIGH, MEDIUM, LOW
+  remediation   String?
+  
+  @@index([reviewId])
+}
+
+// Custom Rules
+model RepositoryRule {
+  id            String    @id @default(cuid())
+  repositoryId  String
+  repository    Repository @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  
+  name          String
+  description   String?
+  pattern       String    // Regex or pattern
+  enabled       Boolean   @default(true)
+  
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  
+  @@index([repositoryId])
+}
+
+// Team support
+model Team {
+  id            String    @id @default(cuid())
+  name          String
+  slug          String    @unique
+  
+  members       TeamMember[]
+  repositories  Repository[] @relation("TeamRepositories")
+  
+  createdAt     DateTime  @default(now())
+  
+  @@index([slug])
+}
+
+model TeamMember {
+  id            String    @id @default(cuid())
+  teamId        String
+  team          Team      @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  role          TeamRole  @default(MEMBER)
+  
+  @@unique([teamId, userId])
+  @@index([teamId])
+  @@index([userId])
+}
+
+enum TeamRole {
+  OWNER
+  ADMIN
+  MEMBER
+}
+
+// Webhook Events
+model WebhookEvent {
+  id            String    @id @default(cuid())
+  repositoryId  String
+  
+  eventType     String
+  payload       Json
+  processed     Boolean   @default(false)
+  error         String?
+  
+  createdAt     DateTime  @default(now())
+  processedAt   DateTime?
+}
