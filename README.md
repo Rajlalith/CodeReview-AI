@@ -99,14 +99,7 @@ npm run dev
 Frontend runs on `http://localhost:3000`
 Backend runs on `http://localhost:3001`
 
-## Documentation
-
-See [docs/](docs/) for:
-- [Business Model](docs/BUSINESS_MODEL.md)
-- [Architecture](docs/ARCHITECTURE.md)
-- [Database Schema](docs/DATABASE.md)
-- [API Documentation](docs/API.md)
-
 ## License
 
 MIT
+
