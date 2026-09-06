@@ -1,4 +1,4 @@
-# AI Code Review Companion - SaaS
+# Automated PR Reviewer - SaaS
 
 A comprehensive AI-powered code review platform for open-source projects with a SaaS business model.
 
